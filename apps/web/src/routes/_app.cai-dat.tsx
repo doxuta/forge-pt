@@ -21,6 +21,7 @@ import { Choice } from "../components/onboarding/Choice.tsx";
 import { GoalStep } from "../components/onboarding/GoalStep.tsx";
 import { GymStep } from "../components/onboarding/GymStep.tsx";
 import { ScheduleStep } from "../components/onboarding/ScheduleStep.tsx";
+import { AssistantNotes } from "../components/settings/AssistantNotes.tsx";
 import { HealthForm } from "../components/settings/HealthForm.tsx";
 import { IfThenForm } from "../components/settings/IfThenForm.tsx";
 import { MeasureRow } from "../components/settings/MeasureRow.tsx";
@@ -131,6 +132,7 @@ function Settings() {
       <UnsyncedNotice />
       <MainRows />
       <ReminderSettings />
+      <AssistantNotes />
       <OtherScreens />
       <LanguageSection />
       <AccountSection />

@@ -14,6 +14,7 @@ import { Button } from "konsta/react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getActiveSession } from "../data/activeSession.ts";
+import { saveNote } from "../data/assistantNotes.ts";
 import { saveMeasurements } from "../data/body.ts";
 import { saveDayMarks } from "../data/dayMarks.ts";
 import { atTime, useFoodLog } from "../data/food.ts";
@@ -211,6 +212,11 @@ function linesOf(a: AssistantAction, session: AssistantSession | null, hidden: b
         t("Chỉ đánh dấu là đã xong, không ghi món hay giờ ngủ."),
       ];
     }
+    case "note":
+      return [
+        t("Nhớ: “{text}”", { text: a.text }),
+        t("Forge sẽ đọc lại điều này mỗi lần trả lời bạn."),
+      ];
     case "day_flag":
       return [
         a.kind === null
@@ -331,6 +337,9 @@ function useApply(session: ChatSession | undefined) {
             ...(a.food && { food: true }),
             ...(a.sleep && { sleep: true }),
           });
+          return saved;
+        case "note":
+          await saveNote(queryClient, a.text);
           return saved;
         case "day_flag":
           await saveDayFlag(queryClient, a.kind, a.day);

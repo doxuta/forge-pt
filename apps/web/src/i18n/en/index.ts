@@ -10,6 +10,7 @@ import healthRecheck from "./health-recheck.ts";
 import inbody from "./inbody.ts";
 import library from "./library.ts";
 import marks from "./marks.ts";
+import notes from "./notes.ts";
 import onboarding from "./onboarding.ts";
 import polish from "./polish.ts";
 import progress from "./progress.ts";
@@ -58,4 +59,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...handy,
   ...marks,
   ...year,
+  ...notes,
 };

@@ -1,3 +1,6 @@
+import { assistantNotes } from "@forge/db";
+import { ASSISTANT_NOTES, type AssistantNote } from "@forge/engine";
+import { and, asc, eq, count as rows } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { askAssistant } from "../ai/assistant.ts";
@@ -51,12 +54,74 @@ const assistantBody = z.object({
   // No clock from the phone: the server's decides what "today" and "not yet" are.
 });
 
+const NOTE_TEXT = "Ghi chú cần từ 1 đến 200 ký tự";
+const noteBody = z.object(
+  {
+    text: z
+      .string({ error: NOTE_TEXT })
+      .normalize("NFC")
+      .transform((x) => x.replace(/\s+/g, " ").trim())
+      .pipe(z.string().min(1, NOTE_TEXT).max(ASSISTANT_NOTES.maxChars, NOTE_TEXT)),
+  },
+  { error: NOTE_TEXT },
+);
+
+/**
+ * What he told Hỏi Forge to remember: listed and deleted in Cài đặt, added by Áp dụng on a note
+ * card. Not behind aiEnabled: with the AI off he can still read and delete what is kept.
+ */
+function noteRoutes(deps: AppDeps) {
+  const { db } = deps;
+  const guard = [requireUser(deps), requireNotBlocked(deps)] as const;
+  const list = async (userId: string): Promise<AssistantNote[]> =>
+    (
+      await db
+        .select()
+        .from(assistantNotes)
+        .where(eq(assistantNotes.userId, userId))
+        .orderBy(asc(assistantNotes.createdAt))
+    ).map((n) => ({ id: n.id, text: n.text, createdAt: n.createdAt.toISOString() }));
+  return new Hono<AuthVars>()
+    .get("/assistant/notes", ...guard, async (c) => c.json({ notes: await list(c.var.user.id) }))
+    .post("/assistant/notes", ...guard, async (c) => {
+      const body = await readBody(c, noteBody);
+      if (!body.ok) return body.response;
+      const userId = c.var.user.id;
+      const have = await list(userId);
+      // The same line again (a card applied twice) is kept once.
+      if (!have.some((n) => n.text === body.data.text)) {
+        // ponytail: count then insert, so two taps in the same millisecond could keep 21. One
+        // owner, one phone; upgrade path: a per-user advisory lock.
+        const [{ n = 0 } = {}] = await db
+          .select({ n: rows() })
+          .from(assistantNotes)
+          .where(eq(assistantNotes.userId, userId));
+        if (n >= ASSISTANT_NOTES.max)
+          return c.json(
+            {
+              error: "notes_full",
+              message: "Forge đang nhớ đủ 20 điều. Xoá bớt trong Cài đặt rồi thêm lại.",
+            },
+            409,
+          );
+        await db.insert(assistantNotes).values({ userId, text: body.data.text });
+      }
+      return c.json({ notes: await list(userId) });
+    })
+    .delete("/assistant/notes/:id", ...guard, async (c) => {
+      const id = z.uuid().safeParse(c.req.param("id"));
+      if (id.success)
+        await db
+          .delete(assistantNotes)
+          .where(and(eq(assistantNotes.id, id.data), eq(assistantNotes.userId, c.var.user.id)));
+      return c.json({ notes: await list(c.var.user.id) });
+    });
+}
+
 export function assistantRoutes(deps: AppDeps) {
-  return new Hono<AuthVars>().post(
-    "/assistant",
-    requireUser(deps),
-    requireNotBlocked(deps),
-    async (c) => {
+  return new Hono<AuthVars>()
+    .route("/", noteRoutes(deps))
+    .post("/assistant", requireUser(deps), requireNotBlocked(deps), async (c) => {
       if (!c.var.user.aiEnabled)
         return c.json({ error: "ai_off", message: "AI đang tắt cho tài khoản này." }, 403);
       const body = await readBody(c, assistantBody);
@@ -65,6 +130,5 @@ export function assistantRoutes(deps: AppDeps) {
       return c.json(
         await askAssistant(deps, c.var.user.id, messages, activeSession, { lang, hidden }),
       );
-    },
-  );
+    });
 }

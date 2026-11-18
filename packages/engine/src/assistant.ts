@@ -39,10 +39,19 @@ export type AssistantAction =
    * Each of food and sleep is set when true; false leaves that side as it is.
    */
   | { type: "day_mark"; days: string[]; food: boolean; sleep: boolean }
+  /**
+   * Something about himself to keep for later chats ("tôi ngủ ngày"), in his words: saved by his
+   * tap (POST /api/assistant/notes) and read back into the assistant's data from then on.
+   */
+  | { type: "note"; text: string }
   /** One set of an exercise of the session in progress; rir null: the card asks when it needs one. */
   | { type: "set"; exerciseId: string; loadKg: number | null; reps: number; rir: number | null }
   /** No session in progress: a link to start (or resume) it. */
   | { type: "start_session" };
+
+/** Hỏi Forge's notes: how long one may be, and how many a user keeps. */
+export const ASSISTANT_NOTES = { maxChars: 200, max: 20 } as const;
+export type AssistantNote = { id: string; text: string; createdAt: string };
 
 /** The session in progress, as the player sends it: what is done and what comes next. */
 export type AssistantSession = {

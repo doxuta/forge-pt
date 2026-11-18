@@ -11,4 +11,4 @@ export default {
   tập: "trained",
   "Mỗi ô là một ngày, đậm dần theo số việc đã làm: cân, ăn, ngủ, tập. Chạm một ô để xem ngày đó.":
     "Each cell is a day, darker the more it holds of weighing, eating, sleeping and training. Tap a cell to see that day.",
-} satisfies Record<string, string>;
+} as const;
