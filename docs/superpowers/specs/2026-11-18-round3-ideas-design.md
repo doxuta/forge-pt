@@ -102,8 +102,14 @@ is not a log (see memory `forge-day-marks`); production DB is read-only outside 
 ## 11. The server stands up and says when it is down (ops)
 
 - A LaunchAgent starts Docker and the stack at login; a watcher every 5 minutes restarts the API
-  when it is down and alerts him when the app, the AI (passive: the last real call failed) or the
-  nightly backup is not well. The Mac's sleep setting is his to change.
+  when it is down and tells him when the app was down, cannot be reached from outside, or the
+  nightly backup has not finished. The Mac's sleep setting is his to change.
+- Built as `scripts/watch.sh` (decisions tested by `scripts/watch.test.sh`), how-to in
+  `docs/ops/watch.md`. The alert is a push sent by a small CLI run inside the api container
+  (`apps/api/src/ops-notify.ts`), so there is no new secret and no new public route; a macOS
+  notification when the push cannot go out. Off switch: `~/.config/forge/watch.off`.
+- Dropped: the AI alert. The gateway's health is already passive, the app shows a failed AI call
+  where it happens, and the fix (the 9router login) is his in any case.
 
 ## Order and shipping
 

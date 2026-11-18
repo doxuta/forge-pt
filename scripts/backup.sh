@@ -91,3 +91,7 @@ if [ -n "$GIT_REPO" ]; then
   git -C "$GIT_REPO" push -q origin HEAD
   log "pushed $(basename "$OUT")"
 fi
+
+# The whole run went through (dump written, and pushed when a repo is set): the watcher
+# (scripts/watch.sh) reads this stamp's age. Not matched by the prune pattern above.
+touch "$DEST_DIR/.last-ok"

@@ -67,3 +67,8 @@ export function reminderPayload(
 export function testPayload(origin: string): string {
   return payload({ body: "Thông báo thử của Forge đã tới.", path: "/cai-dat" }, origin, "test");
 }
+
+/** A line from the host's watcher (push/ops.ts): the newest one replaces the one before. */
+export function opsPayload(body: string, origin: string): string {
+  return payload({ body, path: "/" }, origin, "ops");
+}
