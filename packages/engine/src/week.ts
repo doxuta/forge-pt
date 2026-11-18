@@ -11,6 +11,7 @@ import {
   type TemplateKey,
 } from "./domain.ts";
 import type { StallAction } from "./fatigue.ts";
+import type { ProgrammeSuggestion } from "./programme.ts";
 import { nextSlotKey } from "./queue.ts";
 import { isLowerPlyo } from "./substitution.ts";
 import { daysBetween, localDate, weekStartLocal } from "./time.ts";
@@ -182,4 +183,6 @@ export interface WeekOverview {
    * a skip that still stands (?slot=&from=); absent in an older saved copy.
    */
   offered?: string;
+  /** A programme of fewer days to offer (suggestProgramme); absent when there is none. */
+  programme?: ProgrammeSuggestion;
 }

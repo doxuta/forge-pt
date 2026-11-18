@@ -19,6 +19,7 @@ import {
   EyeOffIcon,
 } from "../components/icons.tsx";
 import { BlockRows, refreshQueue, SkippedLine, savedLine } from "../components/NextSessionCard.tsx";
+import { ProgrammeOffer } from "../components/ProgrammeOffer.tsx";
 import { SessionPickSheet } from "../components/SessionPickSheet.tsx";
 import { TabPage } from "../components/TabPage.tsx";
 import { GlassButton, LinkRow, MoreRow, Panel, Section } from "../components/ui.tsx";
@@ -366,6 +367,11 @@ function Week() {
         </>
       ) : data ? (
         <>
+          {/* First, as it is about the whole week below. Saving it needs the server, so not on a
+              saved copy. */}
+          {data.programme && data.savedAt === undefined && (
+            <ProgrammeOffer offer={data.programme} />
+          )}
           <Section
             id="tuan-buoi-tap"
             title={t("Buổi tập")}
@@ -501,6 +507,16 @@ function Week() {
                 {t("Cách Forge đếm số hiệp")}
               </MoreRow>
             </div>
+            {/* A 2- or 3-day programme sits under "nên 10–16" on purpose (templates.ts): said
+                once here, so the bars never read as sets he failed to do. */}
+            {data.templateSlots < 4 && (
+              <p className="mx-[calc(var(--margin)+16px)] mt-3 t-foot text-text-2">
+                {t(
+                  "Giáo án {slots} buổi tập ít hiệp hơn khoảng nên tập ở mỗi nhóm cơ. Đó là do số buổi của giáo án, không phải bạn tập thiếu.",
+                  { slots: data.templateSlots },
+                )}
+              </p>
+            )}
             {data.volume.some((v) => v.focus) && (
               <LinkRow className="mt-3" onClick={() => void navigate({ to: "/phan-tich" })}>
                 {t("Xem phân tích đầy đủ")}
