@@ -92,3 +92,16 @@ export const webauthnChallenges = pgTable(
     index("webauthn_challenges_expires_at_idx").on(t.expiresAt),
   ],
 );
+
+/**
+ * The one personal token a user's iPhone Shortcut sends Health numbers with (POST
+ * /api/ingest/health). Only its SHA-256 is kept; making a new one replaces the old.
+ */
+export const ingestTokens = pgTable("ingest_tokens", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+});

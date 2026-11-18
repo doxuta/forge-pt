@@ -90,3 +90,21 @@ export const ifThenPlans = pgTable(
     check("if_then_plans_then_text_check", sql`char_length(${t.thenText}) between 1 and 120`),
   ],
 );
+
+/**
+ * What he told Hỏi Forge to remember ("tôi ngủ ngày"): his own words, saved by his tap, read back
+ * into the assistant's context. At most 20 a user (the route counts), 200 characters each.
+ */
+export const assistantNotes = pgTable(
+  "assistant_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: userId(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("assistant_notes_user_idx").on(t.userId),
+    check("assistant_notes_text_check", sql`char_length(${t.text}) between 1 and 200`),
+  ],
+);
