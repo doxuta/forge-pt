@@ -6,6 +6,7 @@ import {
   type PlannedSession,
   type ProgressView,
   type TodayTargets,
+  type WeekOverview,
 } from "@forge/engine";
 import { describe, expect, it } from "vitest";
 import type { Stats } from "../src/routes/progress.ts";
@@ -334,4 +335,154 @@ describe("a month of daily use", () => {
       );
     expect(problems).toEqual([]);
   });
+});
+
+/**
+ * The 2- and 3-day programmes for five weeks by the plan, as the owner would train them after
+ * taking the offer: each session through /api/sessions/next and /api/sync, every screen read after.
+ */
+describe("five weeks on a full-body programme", () => {
+  it.each([
+    [2, [1, 4], ["full_a", "full_b"]], // Mon Thu
+    [3, [1, 3, 5], ["full_a", "full_b", "full_c"]], // Mon Wed Fri
+  ] as const)(
+    "%i days a week: sessions rotate, fit 60 minutes and progress",
+    {
+      timeout: 300_000,
+    },
+    async (days, weekdays, slots) => {
+      const env = await setupApp(at(START, "06:00"));
+      const u = await authed(env.app, env.db, env.clock);
+      const problems: string[] = [];
+      const note = (day: string, msg: string) => problems.push(`${day}: ${msg}`);
+      const get = async <T>(day: string, path: string): Promise<T | null> => {
+        const res = await u.get(path);
+        if (res.status !== 200) {
+          note(day, `GET ${path} -> ${res.status} ${(await res.text()).slice(0, 120)}`);
+          return null;
+        }
+        return (await res.json()) as T;
+      };
+
+      expect((await u.put("/api/profile", { ...OWNER, daysPerWeek: days })).status).toBe(200);
+      await u.put("/api/equipment", { equipmentIds: EQUIPMENT.map((q) => q.id) });
+      expect((await u.post("/api/program", {})).status).toBe(200);
+
+      // Each main lift's planned loads, in the order it was trained.
+      const mains = new Map<string, number[]>();
+      const lastLoad = new Map<string, number>();
+      let done = 0;
+      for (let i = 0; i < 35; i++) {
+        const day = addDays(START, i);
+        const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+        if ((weekdays as readonly number[]).includes(weekday)) {
+          env.clock.now = at(day, "18:00");
+          const next = await get<{ slotKey: string; plan: PlannedSession }>(
+            day,
+            "/api/sessions/next",
+          );
+          if (!next) continue;
+          const p = next.plan;
+          if (next.slotKey !== slots[done % slots.length])
+            note(day, `slot ${next.slotKey}, expected ${slots[done % slots.length]}`);
+          if (p.estimatedMinutes > 60) note(day, `${p.estimatedMinutes} minutes`);
+          if (p.deload) note(day, "a deload inside five weeks");
+          // Nothing reports a muscle as cut, a lift as stalled or a session as eased.
+          const said = [...p.reasons, ...p.exercises.flatMap((e) => e.reasons)].map(
+            (r) => r.ruleId,
+          );
+          for (const rule of ["volume.band", "stall.detected", "break.return", "focus.no_time"])
+            if (said.includes(rule as (typeof said)[number])) note(day, `plan says ${rule}`);
+          const id = crypto.randomUUID();
+          const ops: unknown[] = [
+            {
+              op: "session.start",
+              id,
+              slotKey: next.slotKey,
+              templateKey: p.templateKey,
+              plan: p,
+              startedAt: iso(at(day, "18:00")),
+            },
+          ];
+          let minute = 1;
+          for (const ex of p.exercises) {
+            if (ex.role === "main" && ex.sets[0]?.loadKg != null)
+              mains.set(ex.exerciseId, [...(mains.get(ex.exerciseId) ?? []), ex.sets[0].loadKg]);
+            for (const [k, s] of ex.sets.entries()) {
+              // 40 kg where nothing is planned yet (a calibration set): a step up is then under 10 %
+              // of the load, so the lift progresses by load, not by reps first.
+              const load = s.loadKg ?? lastLoad.get(ex.exerciseId) ?? 40;
+              ops.push({
+                op: "set.log",
+                id: crypto.randomUUID(),
+                sessionId: id,
+                exerciseId: ex.exerciseId,
+                setIndex: k,
+                loadKg: load,
+                reps: s.targetReps[1],
+                rir: s.targetRir ?? 2,
+                pain: null,
+                isWarmup: false,
+                completedAt: iso(new Date(at(day, "18:00").getTime() + minute++ * 120_000)),
+                swappedFrom: null,
+              });
+              lastLoad.set(ex.exerciseId, load);
+            }
+          }
+          ops.push({
+            op: "session.finish",
+            id,
+            finishedAt: iso(at(day, "19:05")),
+            srpe: 7,
+            feeling: "ok",
+            jointPain: false,
+          });
+          env.clock.now = at(day, "19:10");
+          const res = await u.post("/api/sync", { ops });
+          const body = (await res.json()) as { rejected: unknown[] };
+          if (res.status !== 200 || body.rejected.length)
+            note(day, `sync ${res.status} ${JSON.stringify(body.rejected).slice(0, 200)}`);
+          done++;
+        }
+
+        // The screens at 21:00.
+        env.clock.now = at(day, "21:00");
+        const [week, stats] = await Promise.all([
+          get<WeekOverview>(day, "/api/week"),
+          get<Stats>(day, "/api/stats"),
+        ]);
+        await get(day, "/api/progress");
+        if (week) {
+          if (week.templateSlots !== days || week.weekTarget !== days - 1)
+            note(day, `week asks ${week.weekTarget} of ${week.templateSlots}`);
+          // A plan trained in full is never offered a smaller one.
+          if (week.programme) note(day, `offer ${JSON.stringify(week.programme)}`);
+          const count = week.sessions.filter((s) => s.status !== "abandoned").length;
+          if (count > days) note(day, `${count} sessions listed in a ${days}-day week`);
+        }
+        // Trained by the plan, no day is ever a miss.
+        if (stats?.habit && stats.habit.missState !== "none")
+          note(day, `habit ${stats.habit.missState}`);
+      }
+
+      expect(done).toBe(days * 5);
+      // Every main lift came round at least 4 times with a load, never lighter, heavier at the end.
+      expect(mains.size).toBe(days);
+      for (const [id, loads] of mains) {
+        expect(loads.length, id).toBeGreaterThanOrEqual(4);
+        expect(
+          [...loads].sort((a, b) => a - b),
+          id,
+        ).toEqual(loads);
+        expect(loads.at(-1), id).toBeGreaterThan(loads[0] as number);
+      }
+      // The analysis has no cause that faults the plan for its sets (gain.plan_low).
+      const body = await get<{ analysis: { gain: { causes: Array<{ id: string }> } } }>(
+        "end",
+        "/api/body/analysis",
+      );
+      expect(body?.analysis.gain.causes.map((c) => c.id)).not.toContain("gain.plan_low");
+      expect(problems).toEqual([]);
+    },
+  );
 });
