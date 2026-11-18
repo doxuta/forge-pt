@@ -1,7 +1,7 @@
 export type Goal = "gain" | "lose" | "recomp";
 export type Level = "novice" | "intermediate" | "advanced";
 export type RiskClass = "A" | "B" | "C";
-export type TemplateKey = "ul4" | "ulppl5";
+export type TemplateKey = "fb2" | "fb3" | "ul4" | "ulppl5";
 
 export type MovementPattern =
   | "squat"
@@ -176,6 +176,7 @@ export const ALL_RULE_IDS = [
   "focus.ladder",
   "body.gain_cause",
   "body.standards",
+  "programme.full_body",
 ] as const;
 
 export type RuleId = (typeof ALL_RULE_IDS)[number];

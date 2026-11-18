@@ -106,7 +106,12 @@ export function sessionRoutes(deps: AppDeps) {
           input.lastPerformance,
         );
         // The queue's own reasons (a lower day moved after sport) explain the offered slot only.
-        const reasons = slotKey === next.slotKey ? next.reasons : [];
+        // One the plan already says itself (a full-body session with its legs left out) is not
+        // said twice.
+        const said = new Set(plan.reasons.map((r) => JSON.stringify(r)));
+        const reasons = (slotKey === next.slotKey ? next.reasons : []).filter(
+          (r) => !said.has(JSON.stringify(r)),
+        );
         // Left open, here or on a phone whose copy is gone: the card resumes it instead of
         // starting a second one.
         const open = all.findLast((s) => s.status === "in_progress");

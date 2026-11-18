@@ -29,6 +29,7 @@ it("has exactly one sourced card per rule id and fills params", () => {
     // focus.ladder cites the four of §2.5's gate, the two of its 8-week verdict and Forge's own steps.
     // protein.target's three levels each have their own source, plus the owner's call on 2.0.
     // safety.limits cites one source per health answer it applies (kidney, pregnancy) plus Forge's.
+    // programme.full_body cites the dose-response review, the guidance and Forge's own offer rule.
     const most =
       c.ruleId === "focus.ladder"
         ? 7
@@ -36,7 +37,7 @@ it("has exactly one sourced card per rule id and fills params", () => {
           ? 6
           : /^(body|focus)\./.test(c.ruleId) || c.ruleId === "protein.target"
             ? 4
-            : c.ruleId === "safety.limits"
+            : c.ruleId === "safety.limits" || c.ruleId === "programme.full_body"
               ? 3
               : 2;
     expect(c.sources.length).toBeLessThanOrEqual(most);
@@ -78,6 +79,7 @@ it("renders every producer's params in Vietnamese and keeps a body without param
   }
   const shapes: Array<[Reason, string]> = [
     [{ ruleId: "sport.no_heavy_lower", params: { skipped: "lower_a", hours: 5 } }, "Thân dưới A"],
+    [{ ruleId: "sport.no_heavy_lower", params: { skipped: "full_b", hours: 5 } }, "Toàn thân B"],
     [{ ruleId: "break.return", params: { days: 30, loadFactor: 0.8 } }, "80%"],
     [{ ruleId: "rir.target", params: { rir: 2 } }, "còn dư 2 lần"],
     [{ ruleId: "progression.reps_first", params: { reps: 13 } }, "13 lần"],
@@ -91,7 +93,7 @@ it("renders every producer's params in Vietnamese and keeps a body without param
   for (const [r, text] of shapes) {
     const { bodyVi } = explain(r);
     expect(bodyVi).toContain(text);
-    expect(bodyVi).not.toMatch(/[{}]|lower_a|side_delts|\bswap\b|\breduce\b|0\.8\b/);
+    expect(bodyVi).not.toMatch(/[{}]|lower_a|full_b|side_delts|\bswap\b|\breduce\b|0\.8\b/);
   }
   // A param the copy cannot render drops its sentence instead of leaking a raw key.
   expect(
@@ -545,7 +547,7 @@ it("words the upper-body drill with no benefit claim, apart from the jump week (
 
 it("drops the Part 3 readiness rule and splits the skipped-muscle card", () => {
   expect(ALL_RULE_IDS).not.toContain("readiness.adjusted");
-  expect(ALL_RULE_IDS).toHaveLength(62); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint, pain.return and plyo.upper cards, body.standards
+  expect(ALL_RULE_IDS).toHaveLength(63); // + illness.return, readiness.easy, progression.restore, the six body-analysis, four focus, pain.skip_joint, pain.return and plyo.upper cards, body.standards, programme.full_body
   // A card stored in an old session or in Dexie still opens, under the generic title.
   expect(explain({ ruleId: "readiness.adjusted" as RuleId }).titleVi).toBe("Quy tắc của Forge");
   const skip = explain({ ruleId: "pain.skip_muscle", params: { muscle: "chest" } });
@@ -700,4 +702,27 @@ it("tells a return to the pre-ease load apart from an earned step", () => {
   // Both eased-session cards promise the old load back, not a fresh increase.
   for (const ruleId of ["illness.return", "readiness.easy", "break.return"] as const)
     expect(explain({ ruleId }).bodyVi).toContain("quay lại mức tạ cũ");
+});
+
+it("explains the 2- and 3-day programmes with the sets they really plan, and blames no one", () => {
+  const card = explain({ ruleId: "programme.full_body" });
+  // The figures the builder test holds fb2 and fb3 to at 60 minutes.
+  for (const words of ["5–6 hiệp", "7–9 hiệp", "10 hiệp", "hai tuần liền", "chỉ đổi khi bạn bấm"])
+    expect(card.bodyVi).toContain(words);
+  for (const words of [
+    "5–6 sets",
+    "about 7–9",
+    "10 sets",
+    "two weeks in a row",
+    "only when you tap",
+  ])
+    expect(card.bodyEn).toContain(words);
+  expect(card.detailVi).toContain("không phải bạn tập thiếu");
+  expect(card.detailVi).toContain("4 tuần sau");
+  // The same number of sentences in both languages, so one never says more than the other.
+  const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).length;
+  expect(sentences(card.bodyEn)).toBe(sentences(card.bodyVi));
+  expect(sentences(card.detailEn)).toBe(sentences(card.detailVi));
+  expect(card.sources.map((s) => s.strength)).toEqual(["moderate", "strong", "heuristic"]);
+  expect(`${card.bodyVi} ${card.detailVi}`).not.toMatch(/!|lười|bỏ bê|thất bại/);
 });

@@ -28,7 +28,8 @@ const LEVEL_EN: Record<Level, string> = {
   advanced: "over 3 years of training",
 };
 
-// Slot keys are unique across templates (`sport.no_heavy_lower` passes the skipped slot's key).
+// A slot key names one slot whatever the template (fb2 and fb3 share A and B);
+// `sport.no_heavy_lower` passes the skipped slot's key.
 const SLOT_VI = new Map<string, string>(
   Object.values(TEMPLATES).flatMap((t) => t.slots.map((s) => [s.key, s.nameVi] as const)),
 );
@@ -42,6 +43,9 @@ const SLOT_EN: Readonly<Record<string, string>> = {
   push: "Push",
   pull: "Pull",
   legs: "Legs",
+  full_a: "Full body A",
+  full_b: "Full body B",
+  full_c: "Full body C",
 };
 /** Word params the engine and API pass in Vietnamese; the English cards are written around these. */
 const WORD_EN: Readonly<Record<string, string>> = {

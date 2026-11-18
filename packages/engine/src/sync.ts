@@ -118,7 +118,7 @@ export function showsToday(s: SessionTimes, now: Date): boolean {
 // set log) are stripped. Bounds match the set_logs / sessions / sport_sessions / food_log_items
 // CHECKs.
 
-const templateKey = z.enum(["ul4", "ulppl5"]);
+const templateKey = z.enum(["fb2", "fb3", "ul4", "ulppl5"]);
 
 // ruleId stays a plain string: a plan cached by an older build may carry a rule this build no
 // longer knows, and rejecting it would dead-letter that whole workout (explain() shows a generic card).

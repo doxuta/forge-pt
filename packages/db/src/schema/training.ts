@@ -14,7 +14,7 @@ import {
 import { users } from "./auth.ts";
 
 // Unions are written by hand: this package does not depend on @forge/engine.
-export type TemplateKey = "ul4" | "ulppl5";
+export type TemplateKey = "fb2" | "fb3" | "ul4" | "ulppl5";
 export type SessionStatus = "in_progress" | "done" | "abandoned";
 export type Feeling = "light" | "ok" | "hard";
 export type PainKind = "acute" | "chronic";

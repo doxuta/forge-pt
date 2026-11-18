@@ -1,10 +1,14 @@
 import {
+  allocateFocus,
   type BuildSessionInput,
   buildSession,
   type Exercise,
   focusMatches,
+  focusMatchesIn,
+  focusSlotAllows,
   fractionalSetsFromLogs,
   fractionalSetsFromPlans,
+  isFlexion,
   isLowerPlyo,
   isPlannedSession,
   isRealJump,
@@ -14,6 +18,8 @@ import {
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
   MINOR_VOLUME_BAND,
+  type Muscle,
+  neutralInput,
   type PlannedExercise,
   type PlannedSession,
   PREGNANCY_NO_AUTO_CORE,
@@ -96,9 +102,8 @@ const holdBench = (loadKg: number): LastPerformance => ({
   afterBreak: false,
 });
 
-it("picks ul4 for 4 days and ulppl5 for 5 days", () => {
-  expect(templateForDays(4)).toBe("ul4");
-  expect(templateForDays(5)).toBe("ulppl5");
+it("picks fb2, fb3, ul4 and ulppl5 for 2, 3, 4 and 5 days", () => {
+  expect(([2, 3, 4, 5] as const).map(templateForDays)).toEqual(["fb2", "fb3", "ul4", "ulppl5"]);
 });
 
 it("fits the available minutes and starts upper days with a main lift", () => {
@@ -108,7 +113,7 @@ it("fits the available minutes and starts upper days with a main lift", () => {
 });
 
 it("keeps the 25-minute session at 25 minutes for every slot and level, main lift first", () => {
-  for (const t of ["ul4", "ulppl5"] as const)
+  for (const t of ["fb2", "fb3", "ul4", "ulppl5"] as const)
     for (const slot of TEMPLATES[t].slots)
       for (const level of ["novice", "intermediate", "advanced"] as const)
         for (const goal of ["gain", "lose", "recomp"] as const) {
@@ -918,12 +923,14 @@ it("only builds plans the sync contract accepts, so a session can always start",
       stallActions: new Map([
         ["upper_a:0", "reduce"],
         ["upper:0", "reduce"],
+        ["full_a:0", "reduce"],
       ]),
     },
     {
       stallActions: new Map([
         ["upper_a:0", "swap"],
         ["lower_a:0", "swap"],
+        ["full_b:0", "swap"],
       ]),
     },
     { hoursSinceLastSport: 2 },
@@ -932,7 +939,7 @@ it("only builds plans the sync contract accepts, so a session can always start",
     { easy: true, moderateOnly: true },
   ];
   let n = 0;
-  for (const t of ["ul4", "ulppl5"] as const)
+  for (const t of ["fb2", "fb3", "ul4", "ulppl5"] as const)
     for (const slot of TEMPLATES[t].slots)
       for (const level of ["novice", "intermediate", "advanced"] as const)
         for (const minutesAvailable of [25, 45, 60, 90])
@@ -1896,4 +1903,267 @@ it("UPPER PLYO: the drills on push and pull eat none of the week's 2 jump sessio
     week.filter((s) => s.exercises.some(pick)).map((s) => s.slotKey);
   expect(slots(isUpperPlyo)).toEqual(["push", "pull"]);
   expect(slots((e) => e.role === "plyo" && !isUpperPlyo(e))).toEqual(["lower", "legs"]);
+});
+
+// The 2- and 3-day programmes (round 3, idea 2): the whole body every session.
+const FB = ["fb2", "fb3"] as const;
+const FB_LEVELS = ["novice", "intermediate", "advanced"] as const;
+/** A week of the template in order, the jump cap counted as projectWeek does. */
+const fbWeek = (t: (typeof FB)[number], o: Partial<BuildSessionInput> = {}) => {
+  let plyo = 0;
+  return TEMPLATES[t].slots.map((slot) => {
+    const s = buildSession(
+      base({ templateKey: t, slotKey: slot.key, goal: "gain", plyoSessionsThisWeek: plyo, ...o }),
+    );
+    if (s.exercises.some((e) => e.role === "plyo")) plyo++;
+    return s;
+  });
+};
+const patternOf = (e: PlannedExercise) => exerciseById(e.exerciseId)?.pattern;
+const works = (s: PlannedSession, m: Muscle) =>
+  (fractionalSetsFromPlans([s], exerciseById)[m] ?? 0) > 0;
+const sessionSets = (s: PlannedSession) =>
+  s.exercises.filter((e) => e.role !== "plyo").reduce((n, e) => n + e.sets.length, 0);
+/** A leg lift, a horizontal press, a pull and a shoulder lift: what makes the session full-body. */
+const expectFullBody = (s: PlannedSession, at: string) => {
+  const patterns = s.exercises.map(patternOf);
+  expect(firstLift(s).role, at).toBe("main");
+  expect(["squat", "hinge", "lunge"], at).toContain(patternOf(firstLift(s)));
+  expect(patterns, at).toContain("horizontal_push");
+  expect(
+    patterns.some((p) => p === "horizontal_pull" || p === "vertical_pull"),
+    `${at} pull`,
+  ).toBe(true);
+  expect(patterns.includes("vertical_push") || works(s, "side_delts"), `${at} shoulders`).toBe(
+    true,
+  );
+};
+
+it("FULL BODY: every session of fb2 and fb3 fits its minutes and stays full-body, at every level and time", () => {
+  for (const t of FB)
+    for (const level of FB_LEVELS)
+      for (const minutesAvailable of [45, 60, 75, 90])
+        for (const s of fbWeek(t, { level, minutesAvailable })) {
+          const at = `${t}/${s.slotKey}/${level}/${minutesAvailable}`;
+          expect(s.estimatedMinutes, at).toBeLessThanOrEqual(minutesAvailable);
+          expect(isPlannedSession(s), at).toBe(true);
+          expectFullBody(s, at);
+          expect(new Set(s.exercises.map((e) => e.exerciseId)).size, at).toBe(s.exercises.length);
+          for (const [, n] of Object.entries(fractionalSetsFromPlans([s], exerciseById)))
+            expect(n, at).toBeLessThanOrEqual(10);
+        }
+});
+
+it("FULL BODY: from 60 minutes no lifting set is cut, at any level; only the jump block steps down", () => {
+  for (const t of FB)
+    for (const level of FB_LEVELS)
+      for (const minutesAvailable of [60, 75, 90]) {
+        const week = fbWeek(t, { level, minutesAvailable });
+        for (const s of week) {
+          const at = `${t}/${s.slotKey}/${level}/${minutesAvailable}`;
+          const slot = TEMPLATES[t].slots.find((x) => x.key === s.slotKey);
+          // Every item of the slot at its sets, the same for every level.
+          expect(
+            s.exercises.filter((e) => e.role !== "plyo").map((e) => [e.itemKey, e.sets.length]),
+            at,
+          ).toEqual(slot?.items.map((item, i) => [`${s.slotKey}:${i}`, item.sets.intermediate]));
+          expect(sessionSets(s), at).toBe(17);
+          // Nothing says a muscle lost a set: a 2- or 3-day week is under the band by design, and
+          // the plan never reports that as a cut.
+          expect(
+            s.reasons.filter((r) => r.ruleId === "volume.band"),
+            at,
+          ).toEqual([]);
+          // Every major muscle is trained in every session.
+          for (const m of MAJOR_MUSCLES) expect(works(s, m), `${at} ${m}`).toBe(true);
+        }
+        // Jumps open the first two sessions of the week (2 a week), the third has none.
+        expect(
+          week.map((s) => s.exercises.some((e) => e.role === "plyo")),
+          `${t}/${level}/${minutesAvailable}`,
+        ).toEqual(t === "fb2" ? [true, true] : [true, true, false]);
+        // At 60 the block is down to one jump of two sets, or two of two; from 75 it is whole. A
+        // novice's block has one real jump and a prep drill.
+        for (const s of week.slice(0, 2)) {
+          const jumps = s.exercises.filter((e) => e.role === "plyo");
+          const sets = jumps.reduce((n, e) => n + e.sets.length, 0);
+          if (minutesAvailable === 60) expect([2, 4]).toContain(sets);
+          else expect(sets).toBe(6);
+          expect(jumps.some((e) => isRealJump(exerciseById(e.exerciseId)))).toBe(true);
+        }
+      }
+});
+
+it("FULL BODY: the week's sets, as the evidence card states them (fb2 5-6, fb3 7-9 per major muscle)", () => {
+  for (const minutesAvailable of [60, 75, 90]) {
+    const sets = (t: (typeof FB)[number]) =>
+      fractionalSetsFromPlans(fbWeek(t, { minutesAvailable }), exerciseById);
+    expect(sets("fb2")).toMatchObject({
+      chest: 6,
+      lats: 6,
+      upper_back: 5.5,
+      quads: 5,
+      hamstrings: 5,
+      glutes: 6,
+      side_delts: 5,
+      abs: 4,
+    });
+    expect(sets("fb3")).toMatchObject({
+      chest: 9,
+      lats: 9,
+      upper_back: 8.5,
+      quads: 8,
+      hamstrings: 7,
+      glutes: 9,
+      side_delts: 8,
+      abs: 6,
+    });
+    for (const t of FB)
+      for (const m of MAJOR_MUSCLES) {
+        const n = sets(t)[m] ?? 0;
+        expect(n, `${t} ${m}`).toBeGreaterThanOrEqual(t === "fb2" ? 5 : 7);
+        expect(n, `${t} ${m}`).toBeLessThanOrEqual(t === "fb2" ? 6 : 9);
+      }
+  }
+});
+
+it("FULL BODY: at 45 minutes every session keeps its leg lift, press, pull and shoulder lift", () => {
+  for (const t of FB) {
+    const week = fbWeek(t, { minutesAvailable: 45 });
+    for (const s of week) {
+      expectFullBody(s, `${t}/${s.slotKey}`);
+      // The jump block goes before a whole lift does (a session at 45 once lost its row to it).
+      expect(s.exercises.some((e) => e.role === "plyo")).toBe(false);
+      expect(s.reasons.map((r) => r.ruleId)).toContain("time.boxed");
+    }
+    const v = fractionalSetsFromPlans(week, exerciseById);
+    for (const m of MAJOR_MUSCLES) expect(v[m], `${t} ${m}`).toBeGreaterThanOrEqual(4);
+  }
+});
+
+it("FULL BODY: fb3 is fb2 plus session C, whose leg lift is a split squat", () => {
+  const [a, b, c] = fbWeek("fb3", { minutesAvailable: 60 });
+  expect(fbWeek("fb2", { minutesAvailable: 60 }).map((s) => s.exercises)).toEqual(
+    [a, b].map((s) => s?.exercises),
+  );
+  expect([a, b, c].map((s) => s && patternOf(firstLift(s)))).toEqual(["squat", "hinge", "lunge"]);
+});
+
+it("FULL BODY: within 24 h of sport the session leaves out its leg lifts and says so, then has them back", () => {
+  const LEGS: Muscle[] = ["quads", "hamstrings", "glutes", "calves"];
+  for (const slot of TEMPLATES.fb3.slots) {
+    const o = { templateKey: "fb3" as const, slotKey: slot.key, minutesAvailable: 60 };
+    const rested = buildSession(base({ ...o, hoursSinceLastSport: 5.5 }));
+    for (const e of rested.exercises) {
+      const ex = exerciseById(e.exerciseId);
+      expect(["squat", "hinge", "lunge", "plyometric"], e.exerciseId).not.toContain(ex?.pattern);
+      expect(
+        ex?.primary.some((m) => LEGS.includes(m)),
+        e.exerciseId,
+      ).toBe(false);
+    }
+    // The upper half is all there: the press, the pull, the shoulder lift, the core lift.
+    const patterns = rested.exercises.map(patternOf);
+    expect(patterns).toContain("horizontal_push");
+    expect(patterns.some((p) => p === "horizontal_pull" || p === "vertical_pull")).toBe(true);
+    expect(patterns).toContain("core");
+    expect(rested.estimatedMinutes).toBeLessThanOrEqual(60);
+    const reason = { ruleId: "sport.no_heavy_lower", params: { skipped: slot.key, hours: 5 } };
+    expect(rested.reasons).toContainEqual(reason);
+    const card = explain(reason as Parameters<typeof explain>[0]);
+    expect(card.bodyVi).toContain(`Buổi ${slot.nameVi} vẫn giữ lượt`);
+    expect(card.bodyVi).toContain("giáo án toàn thân thì bỏ các bài chân của buổi");
+    expect(card.bodyEn).toContain(`The Full body ${slot.nameVi.slice(-1)} workout keeps its turn`);
+    // From 24 h on the whole session, and no word of sport.
+    const whole = buildSession(base({ ...o, hoursSinceLastSport: 24 }));
+    expectFullBody(whole, slot.key);
+    expect(whole.reasons.map((r) => r.ruleId)).not.toContain("sport.no_heavy_lower");
+  }
+  // A split's lower day is moved by the queue instead: the builder leaves its lifts alone.
+  const lower = buildSession(base({ slotKey: "lower_a", hoursSinceLastSport: 5.5 }));
+  expect(patternOf(firstLift(lower))).toBe("squat");
+  expect(lower.reasons.map((r) => r.ruleId)).not.toContain("sport.no_heavy_lower");
+});
+
+it("FULL BODY: the focus may place any muscle, never a flexion lift, and no core fill or upper drill is added", () => {
+  for (const slot of TEMPLATES.fb3.slots) {
+    for (const m of [...MAJOR_MUSCLES, ...MINOR_MUSCLES])
+      expect(focusSlotAllows(m, slot), `${slot.key} ${m}`).toBe(true);
+    const abs = EXERCISES.filter(focusMatchesIn("abs", slot));
+    expect(abs.length).toBeGreaterThan(0);
+    expect(abs.filter(isFlexion)).toEqual([]);
+    const s = buildSession(base({ templateKey: "fb3", slotKey: slot.key, minutesAvailable: 90 }));
+    expect(s.exercises.filter((e) => e.itemKey.includes(":fill:"))).toEqual([]);
+    expect(s.exercises.filter(isUpperPlyo)).toEqual([]);
+  }
+  // A split keeps its rule: legs on lower days, the rest of the upper body on the others.
+  const [upper, lower] = TEMPLATES.ul4.slots;
+  expect(upper && focusSlotAllows("quads", upper)).toBe(false);
+  expect(lower && focusSlotAllows("chest", lower)).toBe(false);
+  expect(lower && EXERCISES.filter(focusMatchesIn("abs", lower)).some(isFlexion)).toBe(true);
+});
+
+it("FULL BODY: the owner's lagging chest and shoulders get their extra sets in the minutes a session has", () => {
+  const muscles: Muscle[] = ["chest", "side_delts"];
+  const placed = (t: (typeof FB)[number], minutesAvailable: number) => {
+    const input = base({ templateKey: t, slotKey: "full_a", goal: "gain", minutesAvailable });
+    const a = allocateFocus({
+      input: neutralInput(input, minutesAvailable),
+      focus: muscles,
+      dose: new Map(muscles.map((m) => [m, 4])),
+    });
+    const week = projectWeek(
+      { ...input, focus: { muscles, placements: a.placements, rows: a.rows } },
+      TEMPLATES[t].slots.map((s) => s.key),
+    );
+    for (const s of week) {
+      expect(s.estimatedMinutes, `${t}/${s.slotKey}/${minutesAvailable}`).toBeLessThanOrEqual(
+        minutesAvailable,
+      );
+      expectFullBody(s, `${t}/${s.slotKey}/${minutesAvailable}`);
+      // The base lifts keep every set: the focus takes the jump block's minutes, never theirs.
+      expect(sessionSets(s)).toBeGreaterThanOrEqual(17);
+      expect(sessionSets(s)).toBeLessThanOrEqual(22);
+    }
+    return { a, sets: fractionalSetsFromPlans(week, exerciseById) };
+  };
+  // 60 minutes, 2 days: one 2-set placement a session, the first focus muscle first.
+  const two = placed("fb2", 60);
+  expect(two.a.placements).toEqual([
+    { slotKey: "full_a", muscle: "chest", sets: 2 },
+    { slotKey: "full_b", muscle: "chest", sets: 2 },
+  ]);
+  expect(two.sets.chest).toBe(10);
+  // From 75 minutes the chest reaches its 14, within 22 sets a session.
+  expect(placed("fb2", 75).sets.chest).toBe(14);
+  // 3 days at 75 minutes hold both: 14 or more each.
+  const three = placed("fb3", 75);
+  expect(three.sets.chest).toBeGreaterThanOrEqual(14);
+  expect(three.sets.side_delts).toBeGreaterThanOrEqual(14);
+  expect(three.a.rows.map((r) => r.unmet)).toEqual([0, 0]);
+});
+
+it("FULL BODY: loads step up as on any programme: double progression on the main lift", () => {
+  // Three sets at the top of the range with the target reps left: the next session adds a step.
+  const top: LastPerformance = {
+    ...holdBench(60),
+    sets: holdBench(60).sets.map((s) => ({
+      ...s,
+      exerciseId: "barbell-back-squat",
+      reps: 10,
+      rir: 2,
+    })),
+  };
+  const s = buildSession(
+    base({
+      templateKey: "fb2",
+      slotKey: "full_a",
+      minutesAvailable: 60,
+      lastPerformance: new Map([["barbell-back-squat", top]]),
+    }),
+  );
+  const squat = firstLift(s);
+  expect(squat.exerciseId).toBe("barbell-back-squat");
+  expect(squat.sets[0]?.loadKg).toBeGreaterThan(60);
+  expect(squat.reasons.map((r) => r.ruleId)).toContain("progression.double");
 });

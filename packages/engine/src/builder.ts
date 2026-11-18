@@ -20,6 +20,7 @@ import {
   type Level,
   MAJOR_MUSCLES,
   MINOR_MUSCLES,
+  type MovementPattern,
   type Muscle,
   type PlannedExercise,
   type PlannedSession,
@@ -235,19 +236,39 @@ export const focusMatches =
  * stays on those days, two sessions apart (spec §4.4: two flexion lifts more than 48 h apart).
  * ponytail: on a lower-body day within 48 h of the last flexion set the placement may still be one
  * (ul4's lower days sit 48 h apart at the closest). Upgrade path: the builder takes the gap.
+ * A full-body session takes none either: every session is one, and two can sit a day apart.
  */
 export const focusMatchesIn =
-  (m: Muscle, slot: { lowerBody: boolean }) =>
+  (m: Muscle, slot: Pick<SessionSlot, "lowerBody" | "fullBody">) =>
   (e: Exercise): boolean =>
-    focusMatches(m)(e) && (slot.lowerBody || !isFlexion(e));
+    focusMatches(m)(e) && ((slot.lowerBody && !slot.fullBody) || !isFlexion(e));
 
 const LEG_MUSCLES: readonly Muscle[] = ["quads", "hamstrings", "glutes"];
 const ANY_DAY_MUSCLES: readonly Muscle[] = ["biceps", "triceps", "calves", "abs"];
 
 /** The sessions a focus muscle's extra sets may go in (addendum §7.2): legs on lower-body days only,
- * arms, calves and abs on any day, the rest of the upper body on the other days. */
-export const focusSlotAllows = (m: Muscle, slot: { lowerBody: boolean }): boolean =>
-  LEG_MUSCLES.includes(m) ? slot.lowerBody : ANY_DAY_MUSCLES.includes(m) || !slot.lowerBody;
+ * arms, calves and abs on any day, the rest of the upper body on the other days; any muscle in a
+ * full-body session, which is both. */
+export const focusSlotAllows = (
+  m: Muscle,
+  slot: Pick<SessionSlot, "lowerBody" | "fullBody">,
+): boolean =>
+  slot.fullBody === true ||
+  (LEG_MUSCLES.includes(m) ? slot.lowerBody : ANY_DAY_MUSCLES.includes(m) || !slot.lowerBody);
+
+const LEG_PATTERNS: readonly MovementPattern[] = ["squat", "hinge", "lunge"];
+/**
+ * A full-body session within 24 h of a hard sports session (spec §8.2: no heavy leg work then):
+ * its leg lifts are left out, calves too (a match or a long run is theirs), since the programme
+ * has no upper-body day to offer in its place as nextSlotKey does on a split.
+ */
+const legsRest = (slot: SessionSlot, hoursSinceLastSport: number | null): boolean =>
+  slot.fullBody === true &&
+  hoursSinceLastSport !== null &&
+  hoursSinceLastSport < AFTER_SPORT_NO_HEAVY_LOWER_HOURS;
+const isLegItem = (item: SlotItem): boolean =>
+  (item.pattern !== undefined && LEG_PATTERNS.includes(item.pattern)) ||
+  (item.muscle !== undefined && (LEG_MUSCLES.includes(item.muscle) || item.muscle === "calves"));
 
 /** Focus exercises: a long-length bias first, then the catalog's rank. */
 export const focusRank = (a: Exercise, b: Exercise): number =>
@@ -261,6 +282,7 @@ const FOCUS_MIN_SETS = 2;
  * of the templates: at 60 minutes ulppl5 then schedules 3 + 3 on lower and legs plus 3 + 3 here,
  * 12 abs sets, 10 once both fills step down to 2. Never a flexion lift, nor an abs focus lift there
  * (focusMatchesIn), so the week's flexion stays on the lower-body days, two sessions apart.
+ * A full-body session (fb2, fb3) is a lower-body day here: it has its own abs item and no fill.
  */
 const CORE_FILL = { sets: 3, upperMinutes: 75 };
 /** Whether a slot gets the core fill at these minutes (spec §4.4). */
@@ -270,7 +292,7 @@ export const coreFillSlot = (slot: SessionSlot, minutes: number): boolean =>
 /**
  * The upper-body plyo drills a slot takes in its spare minutes (spec §4.10): push drills on push day,
  * throws on pull day, either on ul4's upper days from 75 minutes; none elsewhere (ulppl5's upper day
- * is not named by the spec).
+ * is not named by the spec, and a full-body session opens on its jump block).
  */
 export const upperPlyoRoles = (
   templateKey: TemplateKey,
@@ -448,9 +470,17 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
     (item.pattern === undefined || e.pattern === item.pattern) &&
     (item.muscle === undefined || e.primary.includes(item.muscle));
   const missing: number[] = [];
+  // The same reason the queue gives a split's moved lower day, so this session too keeps its turn
+  // (the cycle steps over a session that carries it) and the legs come back with it next time.
+  const noLegs = legsRest(slot, input.hoursSinceLastSport);
+  if (noLegs)
+    pushUnique(reasons, {
+      ruleId: "sport.no_heavy_lower",
+      params: { skipped: slotKey, hours: Math.floor(input.hoursSinceLastSport ?? 0) },
+    });
   for (const [i, item] of slot.items.entries()) {
     // 0 sets = item not used at this level. Skip before pick (no `used`, no drop reason).
-    if (item.sets[setLevel] === 0) continue;
+    if (item.sets[setLevel] === 0 || (noLegs && isLegItem(item))) continue;
     const picked = pick(`${slotKey}:${i}`, matching(item));
     if ("id" in picked) place(i, picked);
     else if (picked.ruleId === "equipment.missing") missing.push(i);
@@ -852,18 +882,19 @@ function build(input: BuildSessionInput, others: OtherSessions): PlannedSession 
   // Accessories down to 1 set, then out (core work never); secondaries down to 2, or out whole
   // (the first stays), wherever the week loses least. The plyo block counts 0 toward volume, and
   // accessories are the only direct abs, calf and delt work, so while it is in, no accessory goes
-  // under 2 sets: plyo goes first (audit COMPUTED-2).
+  // under 2 sets: plyo goes first (audit COMPUTED-2). Nor is a whole secondary lift dropped while
+  // it is in: a full-body session at 45 minutes gave up its row and its overhead press to keep two
+  // jump sets (no split's jump day has a secondary to drop, so theirs are as before).
   const trims = () => {
-    const accMin = exercises.some((e) => e.role === "plyo")
-      ? TIME_BOX.accessorySets
-      : TIME_BOX.accessoryMinSets;
+    const plyoIn = exercises.some((e) => e.role === "plyo");
+    const accMin = plyoIn ? TIME_BOX.accessorySets : TIME_BOX.accessoryMinSets;
     return [
       ...accessories.map((k) => oneLess(k, accMin)),
       ...accessories
         .filter((k) => accMin === TIME_BOX.accessoryMinSets && !coreKeys.has(k) && setsOf(k) === 1)
         .map(drop),
       ...secondaries.map((k) => oneLess(k, TIME_BOX.secondarySets)),
-      ...otherSecondaries.filter((k) => setsOf(k) > 0).map(drop),
+      ...(plyoIn ? [] : otherSecondaries.filter((k) => setsOf(k) > 0).map(drop)),
     ];
   };
   cheapest(trims);
@@ -1128,7 +1159,8 @@ export function offeredSlot<T extends { slotKey: string; reasons: Reason[] }>(
   carry(first);
   for (let step = 1; step < slots.length; step++) {
     const slot = slots[(at + step) % slots.length];
-    if (!slot || (slot.lowerBody && afterSport)) continue;
+    // A full-body slot still has its upper half to offer then (legsRest).
+    if (!slot || (slot.lowerBody && !slot.fullBody && afterSport)) continue;
     const plan = planOf(slot.key);
     if (plan.exercises.length > 0) return { ...next, slotKey: slot.key, reasons };
     carry(plan);

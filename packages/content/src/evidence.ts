@@ -791,14 +791,14 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
   "plyo.skipped": {
     titleVi: "Hôm nay không bật nhảy",
     bodyVi:
-      "Buổi thân dưới hôm nay không có bài bật nhảy. " +
+      "Buổi hôm nay không có bài bật nhảy. " +
       "Forge bỏ bật nhảy khi tuần này đã đủ 2 buổi có bật nhảy, khi chưa qua 24 giờ sau một buổi thể thao nặng, khi bạn đang tập ở mức vừa theo câu hỏi sức khỏe, khi chỗ liên quan đang đau, hoặc khi phòng tập không có dụng cụ cho bài bật nhảy. " +
       "Forge cũng bỏ bật nhảy khi mới có buổi bật nhảy chân trong 48 giờ qua, hoặc khi bạn đang mang thai hay cho con bú. " +
       "Khi tập cùng lúc với thể thao sức bền như chạy hay đá bóng, sức bật là phần dễ bị ảnh hưởng nhất. " +
       "Loãng xương đã gãy xẹp đốt sống hoặc thoái hóa khớp nặng thì hỏi bác sĩ trước khi bật nhảy.",
     titleEn: "No jumps today",
     bodyEn:
-      "Today's lower-body workout has no jumps. " +
+      "Today's workout has no jumps. " +
       "Forge drops jumps when you've already had 2 jump workouts this week, when it's been under 24 hours since a hard sports session, when your health answers put you on moderate training, when the area involved hurts, or when your gym has no gear for the jump. " +
       "Forge also skips jumps if you had a leg jump workout in the last 48 hours, or while you're pregnant or breastfeeding. " +
       "When you also do endurance sport like running or football, explosiveness is what suffers most. " +
@@ -812,18 +812,18 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
     ],
   },
   "sport.no_heavy_lower": {
-    titleVi: "Tránh buổi chân sau thể thao",
+    titleVi: "Nghỉ chân sau thể thao",
     bodyVi:
-      "Hôm nay Forge cho tập buổi khác, để chân được nghỉ sau buổi thể thao nặng. " +
+      "Hôm nay Forge không xếp bài chân nặng, để chân được nghỉ sau buổi thể thao nặng. " +
       "Buổi thể thao nặng gần nhất của bạn mới cách đây khoảng {hours} giờ. " +
-      "Forge tránh buổi chân nặng trong 24 giờ sau một trận bóng hay một lần chạy dài. " +
+      "Forge tránh bài chân nặng trong 24 giờ sau một trận bóng hay một lần chạy dài: giáo án chia thân trên, thân dưới thì đổi sang buổi khác, giáo án toàn thân thì bỏ các bài chân của buổi. " +
       "Buổi {skipped} vẫn giữ lượt và sẽ quay lại ở lần tập sau, khi đã qua 24 giờ. " +
       "Tập sức bền cùng giai đoạn với tập tạ hầu như không làm giảm sức mạnh hay độ to của cơ, nhưng làm giảm sức bật, rõ nhất khi hai buổi sát nhau.",
-    titleEn: "No leg day right after sport",
+    titleEn: "Legs rest right after sport",
     bodyEn:
-      "Forge gives you a different workout today so your legs can recover from a hard sports session. " +
+      "Forge plans no heavy leg work today, so your legs can recover from a hard sports session. " +
       "Your last hard sports session was only about {hours} h ago. " +
-      "Forge avoids heavy leg workouts for 24 hours after a match or a long run. " +
+      "Forge avoids heavy leg work for 24 hours after a match or a long run: a split program moves to another workout, a full-body one leaves out the workout's leg exercises. " +
       "The {skipped} workout keeps its turn and comes back next time, once 24 hours have passed. " +
       "Endurance training alongside lifting barely affects strength or muscle size, but it does reduce explosiveness, most of all when the two sessions are close together.",
     sources: [
@@ -2105,6 +2105,54 @@ const BY_RULE: Record<RuleId, Omit<EvidenceCard, "ruleId">> = {
       "Forge doesn't promise a number of kilograms, because on the same program one person gains many times more than another. " +
       "Forge guarantees what it can control: enough sets, every session, weights going up, calories steered by your weight each week, and a check after 8 to 12 weeks.",
     sources: [MURPHY, MORTON_2018, WATSON_2015, HUBAL_2005, BURROWS_2019, HALL_CHOW],
+  },
+  // The sets a week named here are what buildSession plans at 60 minutes with a full gym (fb2:
+  // 5–6 per major muscle, fb3: 7–9; packages/content/test/builder.test.ts holds them to it).
+  "programme.full_body": {
+    titleVi: "Giáo án 2 hoặc 3 buổi mỗi tuần",
+    bodyVi:
+      "Giáo án 2 hoặc 3 buổi tập toàn thân mỗi buổi, để tuần ít buổi thì mọi nhóm cơ lớn vẫn được tập. " +
+      "Giáo án 4 hoặc 5 buổi chia thân trên và thân dưới ra từng buổi, nên tuần chỉ tập được 1 hay 2 buổi thì có nhóm cơ phải chờ tới tuần sau. " +
+      "Một tổng hợp lớn năm 2026 thấy số hiệp mỗi tuần là điều chính: nhiều hiệp hơn thì cơ to hơn, mỗi hiệp thêm lợi ít dần, còn chia số hiệp đó ra mấy buổi thì gần như không đổi mức tăng cơ. " +
+      "Khuyến nghị năm 2026 của Hội Y học Thể thao Mỹ: cơ to hơn khi mỗi nhóm cơ có từ 10 hiệp mỗi tuần, và sức mạnh tăng hơn khi tập từ 2 buổi mỗi tuần. " +
+      "Giáo án 2 buổi cho mỗi nhóm cơ lớn khoảng 5–6 hiệp mỗi tuần, giáo án 3 buổi khoảng 7–9 hiệp. " +
+      "Số đó thấp hơn mức 10 hiệp, nên cơ lên chậm hơn so với tập đủ 4 buổi. " +
+      "Nhưng nếu thực tế mỗi tuần chỉ tập được 2 buổi, giáo án 4 buổi cũng chỉ cho chừng đó hiệp, lại dồn mỗi nhóm cơ vào 1 lần tập. " +
+      "Forge chỉ gợi ý đổi khi hai tuần liền bạn tập không quá một nửa số buổi của kế hoạch, và chỉ đổi khi bạn bấm. " +
+      "Khi tập đều trở lại, bạn chọn lại 4 hoặc 5 buổi ở Cài đặt, mục Lịch tập.",
+    detailVi:
+      "Tuần có từ 3 ngày được đánh dấu ốm hoặc đi vắng thì Forge không xét, và khi đó không gợi ý gì. " +
+      "Bấm Giữ thì 4 tuần sau Forge mới hỏi lại. " +
+      "Forge không bao giờ gợi ý tăng số buổi. " +
+      "Khoảng số hiệp nên tập vẫn là 10–16 mỗi tuần; ở giáo án 2 hoặc 3 buổi, thấp hơn khoảng đó là đúng kế hoạch, không phải bạn tập thiếu. " +
+      "Buổi toàn thân không có bài riêng cho bắp chân và tay; nhóm cơ ưu tiên vẫn được thêm hiệp khi buổi còn phút. " +
+      "Một tuần của giáo án 2 buổi tính là đạt khi tập 1 buổi, của giáo án 3 buổi khi tập 2 buổi.",
+    titleEn: "The 2- or 3-day program",
+    bodyEn:
+      "The 2- and 3-day programs train your whole body every workout, so a week with few workouts still reaches every major muscle. " +
+      "The 4- and 5-day programs split upper and lower body across workouts, so in a week with only 1 or 2 workouts some muscles wait until the next week. " +
+      "A large 2026 review found weekly sets are what matter most: more sets build more muscle, each extra set adds less, and how many workouts those sets are spread over barely changes muscle growth. " +
+      "The American College of Sports Medicine's 2026 guidance: muscles grow more with 10 or more sets per muscle group a week, and strength rises more with 2 or more workouts a week. " +
+      "The 2-day program gives each major muscle about 5–6 sets a week, the 3-day program about 7–9. " +
+      "That is under 10 sets, so muscle comes more slowly than on all 4 workouts. " +
+      "But if 2 workouts a week is what really happens, the 4-day program gives about the same sets, all in 1 workout per muscle. " +
+      "Forge suggests the switch only after two weeks in a row at half your planned workouts or fewer, and switches only when you tap. " +
+      "When you're training regularly again, choose 4 or 5 days in Settings, under Schedule.",
+    detailEn:
+      "A week with 3 or more days marked sick or away isn't counted, and then nothing is suggested. " +
+      "If you tap Keep, Forge asks again 4 weeks later. " +
+      "Forge never suggests more days. " +
+      "The set range to aim for is still 10–16 a week; on the 2- or 3-day program, being under it is the plan, not you falling short. " +
+      "A full-body workout has no exercise just for calves or arms; priority muscles still get extra sets when a workout has minutes to spare. " +
+      "A week on the 2-day program counts as done with 1 workout, on the 3-day program with 2.",
+    sources: [
+      PELLAND,
+      CURRIER_2026,
+      forge(
+        "giáo án 2 và 3 buổi tập toàn thân; gợi ý đổi khi hai tuần liền tập không quá nửa số buổi, ẩn 4 tuần khi bấm Giữ",
+        "full-body 2- and 3-day programs; the switch is suggested after two weeks at half the planned workouts or fewer, and hidden for 4 weeks after Keep",
+      ),
+    ],
   },
 };
 
