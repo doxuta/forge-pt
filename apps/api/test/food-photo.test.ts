@@ -20,7 +20,10 @@ async function setup() {
     return photo();
   });
   const send = (body: unknown) => u.post("/api/food/photo", body);
-  return { env, u, seen, send, answer: (f: () => string) => void (photo = f) };
+  const answer = (f: () => string) => {
+    photo = f;
+  };
+  return { env, u, seen, send, answer };
 }
 
 it("names what the photo shows as one typed line, in one vision call", async () => {
