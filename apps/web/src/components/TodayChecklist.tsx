@@ -1,11 +1,20 @@
-import { localDate, PROTEIN_OK, SHORT_SLEEP_MINUTES, SLEEP_OK_MINUTES } from "@forge/engine";
+import {
+  foodTime,
+  localDate,
+  PROTEIN_OK,
+  REMINDERS,
+  SHORT_SLEEP_MINUTES,
+  SLEEP_OK_MINUTES,
+} from "@forge/engine";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "konsta/react";
 import { useFoodNow } from "../data/food.ts";
 import { savedStats, statsQueryOptions } from "../data/stats.ts";
 import { localWeighInsQueryOptions } from "../data/weighIn.ts";
 import { useHiddenNumbers } from "../lib/hideNumbers.ts";
 import { t } from "../lib/i18n.ts";
 import { numberVi } from "../lib/numbers.ts";
+import { profileQueryOptions } from "../lib/onboarding.ts";
 import {
   BandaidsIcon,
   CheckCircleFillIcon,
@@ -69,6 +78,32 @@ export type DayState = {
   /** Ẩn số: no figure about food or the body. */
   hidden: boolean;
 };
+
+/**
+ * The one thing to do now, of those still open: what the card's button offers, so the next step
+ * is one tap wherever he is in his day. A session left open first; the weigh-in while nothing is
+ * eaten yet (its own moment, after waking); last night's sleep while he remembers it; the session
+ * from an hour before his usual time; then the food; then whatever is left. Null with nothing open.
+ */
+export function nextThing(x: {
+  todo: readonly Kind[];
+  /** A session started today and not finished. */
+  training: boolean;
+  /** A food line is logged on the day shown. */
+  ate: boolean;
+  /** Now and his usual training time, "HH:MM" in Vietnam. */
+  now: string;
+  trainAt: string;
+}): Kind | null {
+  const open = (k: Kind) => x.todo.includes(k);
+  const [h = 0, m = 0] = x.trainAt.split(":").map(Number);
+  const soon = `${String(Math.max(0, h - 1)).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  if (open("train") && x.training) return "train";
+  if (open("weigh") && !x.ate) return "weigh";
+  if (open("sleep")) return "sleep";
+  if (open("train") && x.now >= soon) return "train";
+  return (["kcal", "protein", "train", "weigh"] as const).find(open) ?? null;
+}
 
 /**
  * The line over the list: what the day's things add up to and what matters next, joining one to
@@ -143,6 +178,7 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
   const sessions = useQuery(todaySessionsQueryOptions).data ?? [];
   const easyOffered = !!useQuery({ ...nextSessionQueryOptions, enabled: false }).data?.readiness;
   const kept = useQuery(localWeighInsQueryOptions).data?.waiting;
+  const profile = useQuery({ ...profileQueryOptions, enabled: false }).data?.profile;
   if (!targets || targets.day !== localDate(new Date())) return null;
 
   // Weighed this morning with no connection: done, though the number still waits on this phone
@@ -269,6 +305,26 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
     hidden,
   });
 
+  const next = nextThing({
+    todo: items.filter((i) => i.state === "todo").map((i) => i.kind),
+    training,
+    ate: foodLogged,
+    now: foodTime(new Date()),
+    trainAt: profile?.preferredTime ?? REMINDERS.trainingDefault,
+  });
+  const nextLabel =
+    next === "weigh"
+      ? t("Nhập cân nặng")
+      : next === "sleep"
+        ? t("Ghi giấc ngủ")
+        : next === "train"
+          ? training
+            ? t("Tập tiếp")
+            : t("Vào buổi tập")
+          : foodLogged
+            ? t("Ghi thêm món")
+            : t("Ghi bữa ăn");
+
   return (
     <Section
       id="viec-hom-nay"
@@ -322,6 +378,14 @@ export function TodayChecklist({ onOpen }: { onOpen: (kind: Kind) => void }) {
             );
           })}
         </ul>
+        {next && (
+          // The list's own next step as its one button: no extra card to read (round 3).
+          <div className="border-t border-separator p-3">
+            <Button large rounded type="button" onClick={() => onOpen(next)}>
+              {nextLabel}
+            </Button>
+          </div>
+        )}
       </div>
     </Section>
   );

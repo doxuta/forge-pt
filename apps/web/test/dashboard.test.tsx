@@ -728,7 +728,13 @@ it("opens what a row still to do asks for, and leaves done rows plain", async ()
     await within(list).findByText("Tập hôm nay");
     // Last night's sleep is in: a plain row, nothing to open.
     expect(within(list).getByText("Ghi giấc ngủ đêm qua").closest("button")).toBeNull();
-    expect(within(list).getAllByRole("button")).toHaveLength(4);
+    // Four rows still to do, and the card's one button for the next of them: not weighed and
+    // nothing eaten yet, so the weigh-in.
+    expect(within(list).getAllByRole("button")).toHaveLength(5);
+    fireEvent.click(within(list).getByRole("button", { name: "Nhập cân nặng" }));
+    const first = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
+    fireEvent.click(within(first).getByRole("button", { name: "Đóng" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
     fireEvent.click(within(list).getByRole("button", { name: /Cân sau khi dậy/ }));
     let sheet = await screen.findByRole("dialog", { name: "Nhập cân nặng hôm nay" });
