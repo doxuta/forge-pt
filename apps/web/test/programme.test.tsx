@@ -228,3 +228,11 @@ it("lets the days be 2 to 5, each with what a week of it is", () => {
   fireEvent.click(days.getByRole("radio", { name: /^3 buổi/ }));
   expect(picked).toEqual([2, 3]);
 });
+
+it("lists the programme's evidence card in the library, under Tập luyện", async () => {
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(OWNER));
+  localStorage.setItem("forge.hasProfile.u1", "1");
+  mockFetch({ "/api/me": [200, { user: OWNER }] });
+  renderAt("/thu-vien?chuDe=tap-luyen");
+  expect(await screen.findByText("Giáo án 2 hoặc 3 buổi mỗi tuần")).toBeInTheDocument();
+});
