@@ -64,6 +64,7 @@ import {
 import { WeekSummary } from "../components/WeekSummary.tsx";
 import { averageNote, rateWords } from "../components/WeightCard.tsx";
 import { WhySheet } from "../components/WhySheet.tsx";
+import { YearGrid } from "../components/YearGrid.tsx";
 import { analysisQueryOptions } from "../data/analysis.ts";
 import { type BodyView, bodyQueryOptions } from "../data/body.ts";
 import { inbodyQueryOptions } from "../data/inbody.ts";
@@ -222,6 +223,7 @@ function Progress() {
               </MoreRow>
             </div>
           </Section>
+          <YearGrid />
           {/* "Ẩn số" covers every food-log number (spec 10-29 A.6): the calendar hides them too. */}
           <Section id="tien-do-an-uong" title={t("Ăn uống từng ngày")}>
             <div className={CARD}>
